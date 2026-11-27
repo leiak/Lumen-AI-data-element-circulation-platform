@@ -1,0 +1,286 @@
+:root {
+  --decp-bg: #f4f6fa;
+  --decp-header-height: 56px;
+  --decp-aside-width: 224px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--decp-bg);
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  color: #303133;
+}
+
+/* ---------------------------------------------------------------- 布局 */
+
+.decp-layout {
+  height: 100%;
+}
+
+.decp-aside {
+  background: #1f2d3d;
+  color: #bfcbd9;
+  overflow-y: auto;
+  transition: width 0.2s;
+}
+
+.decp-aside .el-menu {
+  border-right: none;
+  background: transparent;
+}
+
+.decp-logo {
+  height: var(--decp-header-height);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+}
+
+.decp-logo .logo-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #3a7afe, #00b894);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+.decp-header {
+  height: var(--decp-header-height);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 6%);
+  z-index: 10;
+}
+
+.decp-header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.decp-header .role-tag {
+  background: #eef4ff;
+  color: #3a7afe;
+  border: none;
+}
+
+.decp-main {
+  padding: 16px 20px 24px;
+  overflow-y: auto;
+}
+
+.decp-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.decp-page-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.decp-page-desc {
+  color: #909399;
+  font-size: 12px;
+  margin: 4px 0 0;
+}
+
+.decp-card {
+  background: #fff;
+  border-radius: 6px;
+  padding: 16px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 5%);
+}
+
+.decp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.decp-toolbar .grow {
+  flex: 1;
+}
+
+.decp-pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.decp-stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.decp-stat {
+  flex: 1 1 160px;
+  background: #fff;
+  border-radius: 6px;
+  padding: 14px 16px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 5%);
+}
+
+.decp-stat .label {
+  color: #909399;
+  font-size: 12px;
+}
+
+.decp-stat .value {
+  font-size: 22px;
+  font-weight: 600;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.decp-money {
+  font-variant-numeric: tabular-nums;
+  font-family: 'SFMono-Regular', Consolas, monospace;
+}
+
+.decp-mono {
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- 登录 */
+
+.decp-login {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1f2d3d 0%, #2c4a6e 55%, #3a7afe 100%);
+}
+
+.decp-login-card {
+  width: 400px;
+  background: #fff;
+  border-radius: 10px;
+  padding: 34px 34px 26px;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 22%);
+}
+
+.decp-login-title {
+  font-size: 19px;
+  font-weight: 600;
+  text-align: center;
+  margin: 0 0 4px;
+}
+
+.decp-login-sub {
+  text-align: center;
+  color: #909399;
+  font-size: 12px;
+  margin-bottom: 22px;
+}
+
+.decp-login-accounts {
+  margin-top: 16px;
+  border-top: 1px dashed #e4e7ed;
+  padding-top: 12px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.decp-login-accounts .row {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+  cursor: pointer;
+}
+
+.decp-login-accounts .row:hover {
+  color: #3a7afe;
+}
+
+/* ------------------------------------------------------------ 通用细节 */
+
+/* 页面内的说明条：口径、约束、已知缺口 */
+.decp-hint {
+  margin-bottom: 14px;
+}
+
+.decp-hint-inline {
+  color: #909399;
+  font-size: 12px;
+}
+
+.decp-card-title {
+  color: #909399;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+/* 统计卡片：数值直接作为卡片内容 */
+.decp-stat.decp-money {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.decp-stat.decp-mono {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+/* 抽屉里的审计快照 */
+.decp-drawer-title {
+  margin: 18px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.decp-snapshot {
+  background: #f7f8fa;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  padding: 10px 12px;
+  margin: 0;
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+/* 上传结果回显 */
+.decp-upload-result {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #f0f9eb;
+  border-radius: 4px;
+  font-size: 12px;
+}

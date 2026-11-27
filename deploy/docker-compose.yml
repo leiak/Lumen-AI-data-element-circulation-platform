@@ -1,0 +1,263 @@
+name: circulation
+
+x-service: &service
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  image: circulation-backend:1.0.0
+  restart: unless-stopped
+  env_file: .env
+  environment: &service_env
+    DECP_DB_URL: mysql+asyncmy://decp_app:decp_app_pwd@mysql:3306/decp?charset=utf8mb4
+    DECP_ARCHIVE_DB_URL: mysql+asyncmy://decp_arch:decp_arch_pwd@mysql:3306/decp?charset=utf8mb4
+    DECP_REDIS_URL: redis://redis:6379/0
+    DECP_KAFKA_BOOTSTRAP: kafka:9092
+    DECP_KAFKA_ENABLED: "true"
+    DECP_SCHEDULER_ENABLED: "false"
+    # 本机部署用 local 存储后端：MinIO 预签名 URL 指向容器内地址 minio:9000，
+    # 浏览器无法解析，会导致交付下载与样本上传不可用；local 模式由服务端中转文件。
+    # 各服务共享同一卷，跨服务读写样本/交付文件保持一致。
+    DECP_STORAGE_BACKEND: local
+    DECP_STORAGE_LOCAL_DIR: /data/storage
+    DECP_SVC_USER_ORG: http://ms01-01-001:8090
+    DECP_SVC_PRODUCT: http://ms09-01-002:8091
+    DECP_SVC_COMPLIANCE: http://ms01-03-001:8110
+    DECP_SVC_TRADE: http://ms09-03-002:8111
+    DECP_SVC_DELIVERY: http://ms09-03-003:8112
+    DECP_SVC_SETTLEMENT: http://ms03-03-004:8113
+    DECP_SVC_RECON: http://ms03-04-001:8120
+    DECP_SVC_AUDIT: http://ms08-05-001:8130
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    kafka:
+      condition: service_started
+    minio:
+      condition: service_started
+  volumes:
+    - storage-data:/data/storage
+  networks: [circulation-net]
+
+services:
+  mysql:
+    container_name: circulation-mysql
+    image: mysql:8.0
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+      - --max_connections=500
+      # 客户端默认握手字符集为 latin1，会导致中文按 latin1 解释后二次编码；
+      # 关闭握手下发后由客户端自报字符集（应用侧连接串已显式指定 utf8mb4）。
+      - --character-set-client-handshake=FALSE
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-decp_root_pwd}
+      MYSQL_DATABASE: decp
+      TZ: Asia/Shanghai
+    ports: ["13308:3306"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ../db/ddl:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [circulation-net]
+
+  redis:
+    container_name: circulation-redis
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["16381:6379"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [circulation-net]
+
+  kafka:
+    container_name: circulation-kafka
+    image: bitnamilegacy/kafka:3.7
+    restart: unless-stopped
+    environment:
+      KAFKA_CFG_NODE_ID: 1
+      KAFKA_CFG_PROCESS_ROLES: controller,broker
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+    ports: ["9092:9092"]
+    volumes:
+      - kafka-data:/bitnami/kafka
+    networks: [circulation-net]
+
+  minio:
+    container_name: circulation-minio
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports: ["9000:9000", "9001:9001"]
+    volumes:
+      - minio-data:/data
+    networks: [circulation-net]
+
+  ms01-01-001:
+    <<: *service
+    container_name: circulation-ms01-01-001
+    environment:
+      <<: *service_env
+      DECP_SERVICE_CODE: ms01-01-001
+      DECP_SERVICE_NAME: 用户组织档案服务
+      DECP_PORT: "8090"
+      DECP_SCHEDULER_ENABLED: "true"
+      SERVICE_MODULE: services.ms01_01_001_user_org.app.main:app
+    ports: ["8090:8090"]
+
+  ms09-01-002:
+    <<: *service
+    container_name: circulation-ms09-01-002
+    environment:
+      <<: *service_env
+      DECP_SERVICE_CODE: ms09-01-002
+      DECP_SERVICE_NAME: 数据产品档案服务
+      DECP_PORT: "8091"
+      SERVICE_MODULE: services.ms09_01_002_product.app.main:app
+    ports: ["8091:8091"]
+
+  ms01-03-001:
+    <<: *service
+    container_name: circulation-ms01-03-001
+    environment:
+      <<: *service_env
+      DECP_SERVICE_CODE: ms01-03-001
+      DECP_SERVICE_NAME: 合规审查服务
+      DECP_PORT: "8110"
+      DECP_SCHEDULER_ENABLED: "true"
+      SERVICE_MODULE: services.ms01_03_001_compliance.app.main:app
+    ports: ["8110:8110"]
+
+  ms09-03-002:
+    <<: *service
+    container_name: circulation-ms09-03-002
+    environment:
+      <<: *service_env
+      DECP_SERVICE_CODE: ms09-03-002
+      DECP_SERVICE_NAME: 挂牌交易服务
+      DECP_PORT: "8111"
+      DECP_SCHEDULER_ENABLED: "true"
+      SERVICE_MODULE: services.ms09_03_002_trade.app.main:app
+    ports: ["8111:8111"]
+
+  ms09-03-003:
+    <<: *service
+    container_name: circulation-ms09-03-003
+    environment:
+      <<: *service_env
+      DECP_SERVICE_CODE: ms09-03-003
+      DECP_SERVICE_NAME: 数据交付服务
+      DECP_PORT: "8112"
+      DECP_SCHEDULER_ENABLED: "true"
+      SERVICE_MODULE: services.ms09_03_003_delivery.app.main:app
+    ports: ["8112:8112"]
+
+  ms03-03-004:
+    <<: *service
+    container_name: circulation-ms03-03-004
+    environment:
+      <<: *service_env
+      DECP_SERVICE_CODE: ms03-03-004
+      DECP_SERVICE_NAME: 结算分账服务
+      DECP_PORT: "8113"
+      DECP_SCHEDULER_ENABLED: "true"
+      SERVICE_MODULE: services.ms03_03_004_settlement.app.main:app
+    ports: ["8113:8113"]
+
+  ms03-04-001:
+    <<: *service
+    container_name: circulation-ms03-04-001
+    environment:
+      <<: *service_env
+      DECP_SERVICE_CODE: ms03-04-001
+      DECP_SERVICE_NAME: 对账统计服务
+      DECP_PORT: "8120"
+      DECP_SCHEDULER_ENABLED: "true"
+      # 本机部署无渠道真实账单文件，启用以系统流水模拟渠道账单（演示模式）
+      DECP_CHANNEL_BILL_SIMULATE: "true"
+      SERVICE_MODULE: services.ms03_04_001_recon.app.main:app
+    ports: ["8120:8120"]
+
+  ms08-05-001:
+    <<: *service
+    container_name: circulation-ms08-05-001
+    environment:
+      <<: *service_env
+      DECP_SERVICE_CODE: ms08-05-001
+      DECP_SERVICE_NAME: 审计日志服务
+      DECP_PORT: "8130"
+      DECP_SCHEDULER_ENABLED: "true"
+      SERVICE_MODULE: services.ms08_05_001_audit.app.main:app
+    ports: ["8130:8130"]
+
+  nginx:
+    container_name: circulation-nginx
+    image: nginx:1.25-alpine
+    restart: unless-stopped
+    ports: ["80:80"]
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/decp-proxy.conf:/etc/nginx/decp-proxy.conf:ro
+    depends_on:
+      - ms01-01-001
+      - ms09-01-002
+      - ms01-03-001
+      - ms09-03-002
+      - ms09-03-003
+      - ms03-03-004
+      - ms03-04-001
+      - ms08-05-001
+    networks: [circulation-net]
+
+  frontend:
+    container_name: circulation-frontend
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+    image: circulation-frontend:1.0.0
+    restart: unless-stopped
+    # 前端与接口同源：/api.decp/ 由容器内 nginx 反代到各微服务，避免 CORS
+    ports: ["8080:80"]
+    depends_on:
+      - ms01-01-001
+      - ms09-01-002
+      - ms01-03-001
+      - ms09-03-002
+      - ms09-03-003
+      - ms03-03-004
+      - ms03-04-001
+      - ms08-05-001
+    networks: [circulation-net]
+
+volumes:
+  mysql-data:
+  redis-data:
+  kafka-data:
+  minio-data:
+  storage-data:
+
+networks:
+  circulation-net:
+    driver: bridge
